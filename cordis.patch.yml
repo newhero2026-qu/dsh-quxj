@@ -1,0 +1,5 @@
+# dsh-quxj: standalone copy of DSH 0.3's built-in remote-connection plugin.
+# Keep the row id `remote-connection` so it provides the same service/slot names.
+- insert:
+    - id: remote-connection
+      name: dsh-quxj
