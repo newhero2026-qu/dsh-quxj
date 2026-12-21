@@ -1,9 +1,10 @@
 # dsh-quxj 配套工具
 
-本目录是 DSH 0.3 手机远程连接的配套运维脚本（部署在 Windows 主机 `E:\dsh\tools\`）。包含两部分：
+本目录是 DSH 0.3 手机远程连接的配套运维脚本（部署在 Windows 主机 `E:\dsh\tools\`）：
 
-1. **固定密码网关（主用，2026-12-21 起）**：`dsh_web_gateway.py` + `kb-watchdog.ps1` + `kb-keepalive.ps1`
-2. **登录链接自动推送（备用兜底）**：`dsh-login-link-push.mjs` / `.cmd`
+1. **固定密码网关（2026-12-21 起，唯一入口）**：`dsh_web_gateway.py` + `kb-watchdog.ps1` + `kb-keepalive.ps1`
+
+> 原 B 方案「登录链接自动推送」（`dsh-login-link-push.mjs` / `.cmd`，Windows 计划任务 `DSH登录链接推送`）已于 2026-12-21 停用并删除，本仓库中对应脚本也同步移除；手机远程登录改由上面的固定密码网关承担。
 
 ---
 
@@ -54,38 +55,3 @@ DSH 0.3 自带认证只有「启动 token + 签名 Cookie」，没有固定口�
 - 修复后验证方法：用能自解 WebSocket 帧的脚本对比三路（直连 DSH、本机网关 8769、公网 `wss://web.quxj.net/api/remote.mux`）——都应 `101` → 收到 DSH 的 ping（opcode 9）→ 发测试帧得到同样的 `invalid Remote stream request` 关闭帧。
 
 对应踩坑细节见本机 `E:\dsh\基础设置\1设置-04-踩坑日志.md`（2026-12-21 的「固定密码网关」相关条目）。
-
----
-
-## 二、登录链接自动推送 `dsh-login-link-push.mjs` / `.cmd`（备用）
-
-DSH 重启后进程启动 token 会失效，手机远程连接可用新的登录链接兜底。这个工具自动处理：
-
-- 自签 owner cookie（读取 `$DSH_HOME/.credentials.yaml` 里 `client-connection/browser-session` 的 secret，不打印）
-- 调用 `/api/remoteConnection/loginUrl` 拿长期登录链接（Host 重启前有效）
-- 按 token 指纹去重，链接没变就不推（不刷屏）
-- 变了就推送到微信（`wx_send_v2.mjs`）→ 失败转 QQ（`qq_direct_send.mjs`）→ 再发邮箱（`sendmail.py`），任一成功即记录状态
-
-### 部署 / 使用
-
-依赖本机已安装的：
-
-- Node：`D:\DeepSeek Harness\resources\runtime\primary-runtime\dependencies\node\bin\node.exe`
-- 微信发送：`E:\dsh\tools\wx_send_v2.mjs`
-- QQ 兜底：`E:\dsh\tools\qq_direct_send.mjs`
-- 邮箱发送：`E:\dsh\tools\mail\sendmail.py`（收件人 `qunewhero@qq.com`）
-- 凭据：`E:\dsh\.dsh\.credentials.yaml`、`E:\dsh\.dsh\integrations\dsh-weixin\config.json`
-
-实际部署路径是 `E:\dsh\tools\dsh-login-link-push.*`，通过 Windows 计划任务每 5 分钟运行一次（任务名 `DSH登录链接推送`）。挂在系统计划任务而非 DSH 自动化，DSH 重启不会杀掉它。
-
-用法：
-
-```powershell
-node dsh-login-link-push.mjs --dry-run   # 只看链接，不推送
-node dsh-login-link-push.mjs --force     # 强制推送（即使链接没变）
-node dsh-login-link-push.mjs             # 正常运行（变化才推）
-```
-
-状态文件：`E:\dsh\.dsh\dsh-login-link-state.json`（记录上次推送的 token 指纹）。
-
-> 安全提醒：登录链接含 owner 凭据，请勿转发；收到后及时登录。
